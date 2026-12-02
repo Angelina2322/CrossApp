@@ -1,43 +1,46 @@
 using Api.Endpoints;
 using Core.Abstractions;
-using Core.Storage;
+using Infrastructure;
+using Infrastructure.Persistence;
 using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// 1. Налаштування шляху до файлу бази даних SQLite
+var raw = builder.Configuration.GetConnectionString("AppDb") ?? "Data Source=data/app.db";
+var csb = new SqliteConnectionStringBuilder(raw);
+if (!Path.IsPathRooted(csb.DataSource))
+{
+    var full = Path.Combine(builder.Environment.ContentRootPath, csb.DataSource);
+    Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+    csb.DataSource = full;
+}
+
+// 2. Реєстрація бази даних та нового сховища (замість InMemoryCatalogStore)
+builder.Services.AddDbContext<AppDbContext>(o => o.UseSqlite(csb.ConnectionString));
+builder.Services.AddScoped<ICatalogStore, EfCatalogStore>();
+
 builder.Services.AddOpenApi();
-builder.Services.AddProblemDetails(); // формат помилок RFC 9457
-builder.Services.AddSingleton<ICatalogStore, InMemoryCatalogStore>();
 
 var app = builder.Build();
 
-app.UseExceptionHandler(exceptionApp =>
+// 3. Автоматичне створення/оновлення таблиць при старті в режимі розробки
+using (var scope = app.Services.CreateScope())
 {
-    exceptionApp.Run(async context =>
-    {
-        var exception = context.Features.Get<IExceptionHandlerFeature>()?.Error;
-        var statusCode = exception is BadHttpRequestException badRequest
-            ? badRequest.StatusCode
-            : StatusCodes.Status500InternalServerError;
+    if (app.Environment.IsDevelopment())
+        scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.Migrate();
+}
 
-        var title = statusCode == StatusCodes.Status400BadRequest
-            ? "Invalid request payload."
-            : "An error occurred while processing your request.";
-
-        await Results.Problem(title: title, statusCode: statusCode).ExecuteAsync(context);
-    });
-});
-
-app.UseStatusCodePages();
-
+// 4. Налаштування Scalar UI та маршрутів (залиш як було в 10-й лабораторній)
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
     app.MapScalarApiReference();
 }
 
-app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
-app.MapProducts();
+app.MapProducts(); // або твій метод мапінгу маршрутів з Api.Endpoints
 
 app.Run();

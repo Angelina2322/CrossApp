@@ -484,3 +484,7 @@ $RECYCLE.BIN/
 # Дані, що генеруються у рантаймі
 data/
 *.tmp
+
+*.db
+*.db-shm
+*.db-wal

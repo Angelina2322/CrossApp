@@ -134,3 +134,16 @@ dotnet run --project src/Cli -- export
 Запуск сервера на фіксованому порту `5080`:
 ```bash
 dotnet run --project src/Api --urls http://localhost:5080
+
+## База даних (SQLite + EF Core)
+
+Рядок підключення задається в `appsettings.json` через ключ `ConnectionStrings:AppDb` (за замовчуванням `Data Source=data/app.db`).
+
+### Команди міграцій
+* Створити нову міграцію:
+  `dotnet ef migrations add <Назва> --project src/Infrastructure --startup-project src/Api`
+* Застосувати міграції до БД:
+  `dotnet ef database update --project src/Infrastructure --startup-project src/Api`
+
+### Як скинути БД
+Видалити файл `src/Api/data/app.db` (або виконати `dotnet ef database drop --project src/Infrastructure --startup-project src/Api`) і знову запустити `dotnet ef database update --project src/Infrastructure --startup-project src/Api`.
